@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mini FPS — онлайн шутер</title>
+  <style>
+    :root { --bg:#0b0f14; --panel:#141a22; --panel2:#1a2230; --accent:#d7a24a; --text:#e8edf5; --muted:#9aa7ba; --danger:#e35d5d; --ok:#6bcf8b; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; }
+    body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(1200px 700px at 20% 0%, #182233 0%, var(--bg) 60%); color:var(--text); touch-action:none; }
+    #lobby { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; touch-action:auto; }
+    .card { width:min(980px, 100%); background:rgba(18,24,33,0.96); border:1px solid #2a3547; border-radius:14px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.45); display:grid; grid-template-columns: 1.1fr 0.9fr; gap:28px; }
+    h1 { margin:0 0 8px; font-size:36px; letter-spacing:1px; }
+    .sub { color:var(--muted); margin:0 0 20px; line-height:1.45; }
+    .badge { display:inline-block; background:#2a2114; color:var(--accent); border:1px solid #5a4520; padding:4px 10px; border-radius:4px; font-size:12px; margin-bottom:14px; font-weight:700; letter-spacing:.5px; }
+    .forms { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .panel { background:var(--panel2); border:1px solid #2d394d; border-radius:10px; padding:16px; }
+    .panel h3 { margin:0 0 12px; font-size:16px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    input { width:100%; padding:11px 12px; border-radius:6px; border:1px solid #3a4860; background:#0f1520; color:var(--text); outline:none; font-size:16px; }
+    input:focus { border-color:var(--accent); }
+    button { margin-top:14px; width:100%; padding:11px 14px; border-radius:6px; border:0; background:var(--accent); color:#1a1408; font-weight:800; cursor:pointer; font-size:14px; }
+    button:hover { filter:brightness(1.06); }
+    button.secondary { background:#2f3b52; color:var(--text); }
+    .side { background:#0f1520; border:1px solid #2a3547; border-radius:10px; padding:18px; }
+    .side h3 { margin:0 0 10px; font-size:16px; }
+    .side ul { margin:0; padding-left:18px; color:#c9d5e5; line-height:1.7; font-size:14px; }
+    .status { margin-top:14px; min-height:20px; font-size:13px; color:var(--muted); }
+    .status.err { color:var(--danger); }
+    .status.ok { color:var(--ok); }
+    .note { margin-top:16px; font-size:12px; color:#93a2b8; line-height:1.5; }
+    @media (max-width: 860px) { .card { grid-template-columns:1fr; } .forms{ grid-template-columns:1fr; } body{overflow:auto;} #lobby{min-height:auto;} }
+    #game { display:none; position:fixed; inset:0; background:#000; cursor:crosshair; touch-action:none; }
+    #hud { position:fixed; inset:0; pointer-events:none; font-family: "Segoe UI", Tahoma, Arial, sans-serif; user-select:none; }
+    #crosshair { position:absolute; left:50%; top:50%; width:18px; height:18px; transform:translate(-50%,-50%); opacity:.95; }
+    #crosshair:before, #crosshair:after { content:""; position:absolute; background:rgba(235,245,255,0.95); box-shadow:0 0 2px rgba(0,0,0,.9); }
+    #crosshair:before { left:8px; top:0; width:2px; height:18px; }
+    #crosshair:after { top:8px; left:0; width:18px; height:2px; }
+    #crosshair .dot { position:absolute; left:8px; top:8px; width:2px; height:2px; background:#fff; border-radius:50%; }
+    #hpBox { position:absolute; left:20px; bottom:20px; background:rgba(10,14,20,.45); padding:10px 14px; border-radius:6px; border:1px solid rgba(255,255,255,.1); min-width:160px; backdrop-filter: blur(2px); }
+    #hpLabel { font-size:11px; color:#cfd9e8; margin-bottom:6px; letter-spacing:.8px; text-transform:uppercase; }
+    #hpBar { height:8px; background:#3a1f22; border-radius:2px; overflow:hidden; }
+    #hpFill { height:100%; width:100%; background:linear-gradient(90deg,#c94a4a,#e4b35a); transition:width .1s linear; }
+    #hpVal { margin-top:6px; font-size:24px; font-weight:800; color:#f2f6fb; text-shadow:0 1px 4px rgba(0,0,0,.8); }
+    #ammoBox { position:absolute; right:20px; bottom:20px; background:rgba(10,14,20,.45); padding:10px 16px; border-radius:6px; border:1px solid rgba(255,255,255,.1); text-align:right; backdrop-filter: blur(2px); }
+    #ammoBox .small { font-size:11px; color:#cfd9e8; letter-spacing:.8px; text-transform:uppercase; }
+    #ammoVal { font-size:24px; font-weight:800; margin-top:4px; color:#f2f6fb; text-shadow:0 1px 4px rgba(0,0,0,.8); }
+    #topBar { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(10,14,20,.45); padding:8px 14px; border-radius:6px; border:1px solid rgba(255,255,255,.1); font-size:13px; color:#e6edf7; display:flex; gap:18px; align-items:center; white-space:nowrap; }
+    #roomCodeTag { color:#f0c06a; font-weight:800; letter-spacing:1px; }
+    #scoreboard { position:absolute; top:12px; right:12px; background:rgba(10,14,20,.58); padding:10px 12px; border-radius:6px; border:1px solid rgba(255,255,255,.12); min-width:210px; max-width:42vw; }
+    #scoreboard h4 { margin:0 0 8px; font-size:12px; color:#f0f4fa; letter-spacing:.8px; text-transform:uppercase; }
+    #scoreList { font-size:12px; line-height:1.7; color:#dbe5f3; }
+    .scoreRow { display:flex; justify-content:space-between; gap:10px; padding:2px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+    .scoreRow.me { color: #ffd27a; font-weight:700; }
+    #killFeed { position:absolute; top:62px; left:12px; width:min(340px, 60vw); font-size:13px; line-height:1.6; }
+    .kill { background:rgba(0,0,0,.35); padding:4px 8px; border-radius:4px; margin-bottom:6px; border-left:3px solid #d7a24a; text-shadow:0 1px 2px rgba(0,0,0,.8); }
+    #centerMsg { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,.6); padding:18px 22px; border-radius:8px; border:1px solid rgba(255,255,255,.12); text-align:center; max-width:440px; pointer-events:auto; }
+    #centerMsg h2 { margin:0 0 8px; font-size:22px; }
+    #centerMsg p { margin:0; color:#d6deea; line-height:1.5; font-size:14px; }
+    #hitMarker { position:absolute; left:50%; top:50%; width:34px; height:34px; transform:translate(-50%,-50%); opacity:0; }
+    #hitMarker span { position:absolute; width:10px; height:2px; background:#fff; box-shadow:0 0 2px #000; }
+    #hitMarker .a { left:2px; top:8px; transform:rotate(45deg); }
+    #hitMarker .b { right:2px; top:8px; transform:rotate(-45deg); }
+    #hitMarker .c { left:2px; bottom:8px; transform:rotate(-45deg); }
+    #hitMarker .d { right:2px; bottom:8px; transform:rotate(45deg); }
+    #damageFlash { position:absolute; inset:0; background:radial-gradient(circle at center, rgba(180,30,30,0) 30%, rgba(180,30,30,0.45) 100%); opacity:0; transition:opacity .12s; }
+    #vignette { position:absolute; inset:0; background:radial-gradient(circle at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.35) 100%); }
+    #mobileControls { display:none; position:absolute; inset:0; pointer-events:none; }
+    #joyZone { position:absolute; left:18px; bottom:18px; width:180px; height:180px; pointer-events:none; touch-action:none; }
+    #joyBase { position:absolute; left:20px; bottom:20px; width:130px; height:130px; border-radius:50%; background:rgba(255,255,255,0.06); border:2px solid rgba(255,255,255,0.18); }
+    #joyStick { position:absolute; left:40px; top:40px; width:50px; height:50px; border-radius:50%; background:rgba(255,255,255,0.22); border:2px solid rgba(255,255,255,0.28); transform:translate(0px,0px); }
+    #lookZone { position:absolute; right:0; top:0; width:55%; height:100%; pointer-events:none; touch-action:none; }
+    #mobileButtons { position:absolute; right:16px; bottom:120px; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+    .mBtn { width:84px; height:56px; border-radius:12px; border:1px solid rgba(255,255,255,0.2); background:rgba(20,26,36,0.55); color:#fff; font-weight:800; font-size:13px; backdrop-filter: blur(2px); margin:0; padding:0; }
+    .mBtn.fire { width:96px; height:96px; border-radius:50%; background:rgba(200,70,60,0.45); border-color:rgba(255,120,110,0.45); font-size:14px; }
+    .mBtn:active, .mBtn.active { transform:scale(0.97); filter:brightness(1.2); }
+    @media (max-width: 900px), (pointer: coarse) {
+      #mobileControls { display:block; }
+      #joyZone, #lookZone, #mobileButtons { pointer-events:auto; }
+      #scoreboard { top:56px; right:8px; min-width:150px; font-size:11px; }
+      #topBar { font-size:12px; gap:10px; padding:6px 10px; }
+      #hpBox { left:10px; bottom:210px; min-width:130px; padding:8px 10px; }
+      #ammoBox { right:10px; top:56px; bottom:auto; padding:8px 10px; }
+      #killFeed { top:96px; width:55vw; }
+      #centerMsg { max-width:86vw; }
+    }
+  </style>
+</head>
+<body>
+  <div id="lobby">
+    <div class="card">
+      <div>
+        <div class="badge">БРАУЗЕРНЫЙ МИНИ-ШУТЕР</div>
+        <h1>MINI FPS</h1>
+        <p class="sub">Онлайн-шутер для друзей (до 6 игроков). Создай комнату, задай пароль и отправь код друзьям. Работает на ПК и телефоне.</p>
+        <div class="forms">
+          <div class="panel">
+            <h3>Создать комнату</h3>
+            <label>Твой ник</label>
+            <input id="createName" placeholder="Например: Amir" maxlength="16" />
+            <label>Пароль комнаты</label>
+            <input id="createPass" placeholder="Минимум 3 символа" maxlength="24" />
+            <button id="createBtn">Создать игру</button>
+          </div>
+          <div class="panel">
+            <h3>Войти по коду</h3>
+            <label>Твой ник</label>
+            <input id="joinName" placeholder="Например: Ali" maxlength="16" />
+            <label>Код комнаты</label>
+            <input id="joinCode" placeholder="Напр.: A7K2Q" maxlength="8" />
+            <label>Пароль</label>
+            <input id="joinPass" placeholder="Пароль комнаты" maxlength="24" />
+            <button id="joinBtn" class="secondary">Подключиться</button>
+          </div>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+      <div class="side">
+        <h3>Как играть</h3>
+        <ul>
+          <li><b>ПК (мышь):</b> WASD + мышь, ЛКМ — огонь, ПКМ — прицел, R — перезарядка</li>
+          <li><b>ПК (без мышки):</b> WASD — движение, стрелки — обзор, Пробел — огонь, E — прицел, R — перезарядка</li>
+          <li><b>Телефон:</b> джойстик слева — движение, правая часть экрана — обзор, кнопки — огонь/прицел/перезарядка</li>
+        </ul>
+        <div class="note">
+          <b>Для игры через интернет:</b> запусти сервер и открой доступ через туннель (ngrok/cloudflared) на порт 3000. Друзьям отправь ссылку + код + пароль.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="game" tabindex="0">
+    <div id="hud">
+      <div id="vignette"></div>
+      <div id="crosshair"><div class="dot"></div></div>
+      <div id="hitMarker"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span></div>
+      <div id="damageFlash"></div>
+      <div id="topBar">
+        <span>Комната: <span id="roomCodeTag">-----</span></span>
+        <span id="playerCount">Игроков: 0/6</span>
+        <span id="pingText">Пинг: --</span>
+      </div>
+      <div id="scoreboard">
+        <h4>Счёт (K / D)</h4>
+        <div id="scoreList"></div>
+      </div>
+      <div id="killFeed"></div>
+      <div id="hpBox">
+        <div id="hpLabel">Здоровье</div>
+        <div id="hpBar"><div id="hpFill"></div></div>
+        <div id="hpVal">100</div>
+      </div>
+      <div id="ammoBox">
+        <div class="small">AK-47</div>
+        <div id="ammoVal">30 / ∞</div>
+        <div class="small" style="margin-top:4px;color:#9fb0c8;">Огонь / прицел</div>
+      </div>
+      <div id="centerMsg">
+        <h2 id="centerTitle">Нажми, чтобы начать</h2>
+        <p id="centerText">ПК: мышь или стрелки для обзора. Телефон: джойстик слева, свайп справа для обзора.</p>
+      </div>
+
+      <div id="mobileControls">
+        <div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
+        <div id="lookZone"></div>
+        <div id="mobileButtons">
+          <button id="btnFire" class="mBtn fire">ОГОНЬ</button>
+          <button id="btnAim" class="mBtn">ПРИЦЕЛ</button>
+          <button id="btnReload" class="mBtn">R</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/game.js"></script>
+</body>
+</html>
